@@ -950,8 +950,7 @@ fetch('https://animezones-64tp.onrender.com/anime')
         const mainContent = document.getElementById('mainContent'); // Fallback for any page
         if (mainContent) {
             mainContent.innerHTML = `<p style="color: red; text-align: center; padding: 20px;">
-                Error loading anime data. Please try refreshing.
-                Ensure your backend server is running at https://animesubs-64tp.onrender.com.
+                Sorry, We're Not found the data?
             </p>`;
         }
     });
