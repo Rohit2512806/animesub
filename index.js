@@ -12,7 +12,9 @@ let animeCollection;
 
 app.use(cors({
   origin: [
-    "http://localhost:3000" 
+    "http://localhost:3000" ,
+   " https://animezones-64tp.onrender.com",
+    "https://animezone.sbs"
          // Backend custom domain (Render)
   ]
 }));
