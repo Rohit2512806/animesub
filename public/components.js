@@ -356,46 +356,6 @@ function populateGenreSection() {
             genreItem.onclick = () => window.filterAnimeByGenre(genre); // Global filter function
             genreListContainer.appendChild(genreItem);
         });
-
-        // Initialize genre toggle functionality
-        initializeGenreToggle();
-    }
-}
-
-// Initialize genre toggle button for mobile/tablet
-function initializeGenreToggle() {
-    const toggleBtn = document.getElementById('genreToggleBtn');
-    const genreList = document.getElementById('genreListContainer');
-    
-    if (toggleBtn && genreList) {
-        // Check if we're on mobile/tablet (should match media query)
-        const isMobile = window.matchMedia('(max-width: 768px)').matches;
-        
-        if (isMobile) {
-            // On mobile: start with 4 rows visible (collapsed state)
-            genreList.classList.add('collapsed');
-        }
-        
-        toggleBtn.addEventListener('click', () => {
-            genreList.classList.toggle('collapsed');
-            toggleBtn.classList.toggle('open');
-        });
-
-        // Update on window resize
-        window.addEventListener('resize', () => {
-            const isNowMobile = window.matchMedia('(max-width: 768px)').matches;
-            if (!isNowMobile) {
-                // On desktop: show all genres (remove collapsed state)
-                genreList.classList.remove('collapsed');
-                toggleBtn.classList.remove('open');
-            } else {
-                // Back to mobile: show 4 rows
-                if (!genreList.classList.contains('collapsed')) {
-                    genreList.classList.add('collapsed');
-                    toggleBtn.classList.remove('open');
-                }
-            }
-        });
     }
 }
 
@@ -517,7 +477,99 @@ function getTimeAgo(dateString) {
 }
 
 // Anime Detail page: Display anime details
-function displayAnimeDetails(anime) {
+function displayAnimeDetails(anime)  {
+document.title = `${anime.title} Watch Online HD | AnimeZone`;
+
+const head = document.head;
+
+const slug = anime.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+const canonical = `https://animezone.sbs/animes/${slug}`;
+
+// Helper: create SEO element if missing
+function getOrCreateSEOElement(id, tag, attributes = {}) {
+    let element = document.getElementById(id);
+
+    if (!element) {
+        element = document.createElement(tag);
+        element.id = id;
+
+        Object.entries(attributes).forEach(([key, value]) => {
+            element.setAttribute(key, value);
+        });
+
+        head.appendChild(element);
+    }
+
+    return element;
+}
+
+// Meta description
+let descriptionMeta = document.querySelector(
+    'meta[name="description"]'
+);
+
+if (!descriptionMeta) {
+    descriptionMeta = document.createElement("meta");
+    descriptionMeta.name = "description";
+    head.appendChild(descriptionMeta);
+}
+
+descriptionMeta.content =
+    `Watch ${anime.title} all episodes online in HD quality on AnimeZone.`;
+
+// Canonical URL
+const canonicalElement = getOrCreateSEOElement(
+    "canonical-url",
+    "link",
+    { rel: "canonical" }
+);
+
+canonicalElement.href = canonical;
+
+// Open Graph title
+const ogTitle = getOrCreateSEOElement(
+    "og-title",
+    "meta",
+    { property: "og:title" }
+);
+ogTitle.content = anime.title;
+
+// Open Graph description
+const ogDescription = getOrCreateSEOElement(
+    "og-description",
+    "meta",
+    { property: "og:description" }
+);
+ogDescription.content = anime.description || anime.title;
+
+// Open Graph URL
+const ogUrl = getOrCreateSEOElement(
+    "og-url",
+    "meta",
+    { property: "og:url" }
+);
+ogUrl.content = canonical;
+
+// Anime structured data
+const animeSchema = getOrCreateSEOElement(
+    "anime-schema",
+    "script",
+    { type: "application/ld+json" }
+);
+
+animeSchema.textContent = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "TVSeries",
+    "name": anime.title,
+    "description": anime.description || anime.title,
+    "image": anime.img,
+    "url": canonical
+});
+
     const container = document.getElementById('animeDetailContainer');
     if (!container) return;
 
@@ -607,9 +659,22 @@ statusElem.classList.add(status === 'Completed' ? 'status-completed' : 'status-o
     const firstEpisodeLink = document.getElementById('firstEpisodeLink');
     const lastEpisodeLink = document.getElementById('lastEpisodeLink');
 
-    if (episodeListCards && anime.episodes && anime.episodes.length > 0) {
-        episodeListCards.innerHTML = '';
-        anime.episodes.forEach(episode => {
+  
+const episodes = Array.isArray(anime.episodes)
+    ? [...anime.episodes].sort((a, b) => {
+        const getEpisodeNumber = (ep) => {
+            return parseInt(ep.episodeNum.toString().split('-')[0]) || 0;
+        };
+
+        return getEpisodeNumber(b) - getEpisodeNumber(a);
+    })
+    : [];
+
+
+if (episodeListCards && episodes.length > 0) {
+    episodeListCards.innerHTML = '';
+
+    episodes.forEach(episode => {
             const episodeCard = document.createElement('div');
             episodeCard.classList.add('episode-list-item-card');
             episodeCard.dataset.episodeNumber = episode.episodeNum;
@@ -645,19 +710,24 @@ statusElem.classList.add(status === 'Completed' ? 'status-completed' : 'status-o
             });
         });
 
-        if (firstEpisodeLink) {
-            firstEpisodeLink.href = `video-player.html?title=${encodeURIComponent(anime.title)}&ep=${anime.episodes[0].episodeNum}`;
-            firstEpisodeLink.textContent = `First Episode ${anime.episodes[0].episodeNum}`;
-        }
+        
+if (firstEpisodeLink && episodes.length > 0) {
+    const oldestEp = episodes[episodes.length - 1];
 
-        if (lastEpisodeLink) {
-            const lastEp = anime.episodes[anime.episodes.length - 1];
-            lastEpisodeLink.href = `video-player.html?title=${encodeURIComponent(anime.title)}&ep=${lastEp.episodeNum}`;
-            lastEpisodeLink.textContent = `Last Episode ${lastEp.episodeNum}`;
-        }
-    } else if (episodeListCards) {
-        episodeListCards.innerHTML = '<p style="color: var(--muted-text); text-align: center;">No episodes available for this anime.</p>';
-    }
+    firstEpisodeLink.href = `video-player.html?title=${encodeURIComponent(anime.title)}&ep=${oldestEp.episodeNum}`;
+    firstEpisodeLink.textContent = `First Episode ${oldestEp.episodeNum}`;
+}
+
+if (lastEpisodeLink && episodes.length > 0) {
+    const latestEp = episodes[0];
+
+    lastEpisodeLink.href = `video-player.html?title=${encodeURIComponent(anime.title)}&ep=${latestEp.episodeNum}`;
+    lastEpisodeLink.textContent = `Latest Episode ${latestEp.episodeNum}`;
+}
+
+} else if (episodeListCards) {
+    episodeListCards.innerHTML = '<p style="color: var(--muted-text); text-align: center;">No episodes available for this anime.</p>';
+}
 }
 
 // Video Player page: Display video player and episode list
@@ -707,7 +777,9 @@ function displayVideoPlayerDetails(anime, episodeNum) {
 
     currentAnimeTitleElem.textContent = currentEpisode.title || `${anime.title} - Episode ${episodeNum}`;
 
-    const url = currentEpisode.videoUrl;
+    
+
+const url = currentEpisode.videoUrl;
     let embedCode = '';
 
     if (url.includes("youtube.com") || url.includes("youtu.be") || /^[a-zA-Z0-9_-]{11}$/.test(url)) {
@@ -727,33 +799,87 @@ function displayVideoPlayerDetails(anime, episodeNum) {
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
                         allowfullscreen></iframe>`;
     }
-    else if (url.includes("dailymotion.com/video/") || url.includes("dai.ly/") || /^[a-zA-Z0-9]+$/.test(url)) {
-        let videoId = '';
-        if (url.includes("dailymotion.com/video/")) {
-            videoId = url.split("dailymotion.com/video/")[1].split("_")[0];
-        } else if (url.includes("dai.ly/")) {
-            videoId = url.split("dai.ly/")[1];
-        } else {
-            videoId = url;
-        }
-        embedCode = `<iframe width="100%" height="100%" style="position:absolute; left:0; top:0; border:none;" 
-                        src="https://geo.dailymotion.com/player.html?video=${videoId}" 
-                        allowfullscreen 
-                        title="Dailymotion Video Player" 
-                        allow="web-share"></iframe>`;
-    }
-    else if (url.endsWith(".mp4")) {
-        embedCode = `<video width="100%" height="100%" style="position:absolute; left:0; top:0;" controls autoplay>
-                       <source src="${url}" type="video/mp4">
-                       Your browser does not support the video tag.
-                     </video>`;
-    }
+  
+else if (
+    url.includes("dailymotion.com/video/") ||
+    url.includes("dai.ly/") ||
+    /^[a-zA-Z0-9]+$/.test(url)
+) {
+    let videoId = "";
+
+    if (url.includes("dailymotion.com/video/")) {
+        videoId = url.split("dailymotion.com/video/")[1].split("_")[0].split("?")[0];
+    } 
+    else if (url.includes("dai.ly/")) {
+        videoId = url.split("dai.ly/")[1].split("?")[0];
+    } 
     else {
-        embedCode = `<p style="text-align: center; color: var(--muted-text);">Unsupported video platform or invalid video URL.</p>`;
+        videoId = url;
     }
 
-    videoWrapper.innerHTML = embedCode;
+    embedCode = `
+        <iframe
+            width="100%"
+            height="100%"
+            style="position:absolute; left:0; top:0; border:none;"
+            src="https://www.dailymotion.com/embed/video/${videoId}"
+            title="Dailymotion Video Player"
+            allow="autoplay; fullscreen; picture-in-picture"
+            allowfullscreen
+            referrerpolicy="strict-origin-when-cross-origin">
+        </iframe>
+    `; }
+    
+else if (url.includes("rumble.com/")) {
 
+    let embedUrl = url;
+
+    if (!url.includes("rumble.com/embed/")) {
+
+        const match = url.match(
+            /rumble\.com\/(v[a-zA-Z0-9]+)(?:-[^/?#]*)?/
+        );
+
+        if (match) {
+            embedUrl = `https://rumble.com/embed/${match[1]}/`;
+        }
+    }
+
+    embedCode = `<iframe
+        width="100%"
+        height="100%"
+        style="position:absolute;inset:0;border:none;"
+        src="${embedUrl}"
+        title="Rumble Video Player"
+        allow="autoplay; fullscreen"
+        allowfullscreen
+        referrerpolicy="strict-origin-when-cross-origin">
+    </iframe>`;
+}
+
+else if (/\.mp4(?:[?#].*)?$/i.test(url)) {
+
+    embedCode = `<video
+        width="100%"
+        height="100%"
+        style="position:absolute;inset:0;"
+        controls
+        playsinline>
+        <source src="${url}" type="video/mp4">
+        Your browser does not support the video tag.
+    </video>`;
+
+}
+
+else {
+    embedCode = `<p style="text-align:center;color:var(--muted-text);">
+        Unsupported video platform or invalid video URL.
+    </p>`;
+}
+
+// IMPORTANT: Only update the player once.
+videoWrapper.innerHTML = embedCode;
+    
     // Anime Info Box Update
     document.getElementById('animeInfoImage').src = anime.img || 'default.jpg';
     document.getElementById('animeInfoTitle').textContent = anime.title || 'Untitled';
@@ -773,10 +899,11 @@ function displayVideoPlayerDetails(anime, episodeNum) {
     // Episode Navigation Setup
     function setupEpisodeNavigation(anime, currentEpNum) {
         const episodes = [...anime.episodes].sort((a, b) => {
-            const aStart = parseInt(a.episodeNum?.toString().split('-')[0]);
-            const bStart = parseInt(b.episodeNum?.toString().split('-')[0]);
-            return aStart - bStart;
-        });
+    const aStart = parseInt(a.episodeNum?.toString().split('-')[0]) || 0;
+    const bStart = parseInt(b.episodeNum?.toString().split('-')[0]) || 0;
+
+    return aStart - bStart;
+});
 
         const currentIndex = episodes.findIndex(ep => findMatchingEpisode([ep], currentEpNum));
 
@@ -810,11 +937,13 @@ function displayVideoPlayerDetails(anime, episodeNum) {
     episodeListGrid.innerHTML = '';
     episodeListGrid.classList.add('episode-list-cards');
 
-    const sortedEpisodes = [...anime.episodes].sort((a, b) => {
-        const aStart = parseInt(a.episodeNum?.toString().split('-')[0]);
-        const bStart = parseInt(b.episodeNum?.toString().split('-')[0]);
-        return aStart - bStart;
-    });
+  // Latest episode first, previous episodes below
+const sortedEpisodes = [...anime.episodes].sort((a, b) => {
+    const aStart = parseInt(a.episodeNum?.toString().split('-')[0]) || 0;
+    const bStart = parseInt(b.episodeNum?.toString().split('-')[0]) || 0;
+
+    return bStart - aStart;
+});
 
     sortedEpisodes.forEach(episode => {
         const episodeCard = document.createElement('div');
@@ -865,6 +994,7 @@ function displayVideoPlayerDetails(anime, episodeNum) {
 
 // --- Main Data Fetch and Page-Specific Logic ---
 fetch('https://animesub.vercel.app/anime')
+
     .then(response => {
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
@@ -898,7 +1028,7 @@ fetch('https://animesub.vercel.app/anime')
             const urlParams = new URLSearchParams(window.location.search);
             const animeTitle = urlParams.get('title');
             if (animeTitle) {
-                const anime = window.getAnimeByTitle(decodeURIComponent(animeTitle));
+                const anime = window.getAnimeByTitle(animeTitle);
                 if (anime) {
                     displayAnimeDetails(anime);
                 } else {
@@ -950,7 +1080,8 @@ fetch('https://animesub.vercel.app/anime')
         const mainContent = document.getElementById('mainContent'); // Fallback for any page
         if (mainContent) {
             mainContent.innerHTML = `<p style="color: red; text-align: center; padding: 20px;">
-                Sorry, We're Not found the data?
+                Error loading anime data. Please try refreshing.
+                Ensure your backend server is running at https://animezones-64tp.onrender.com.
             </p>`;
         }
     });
@@ -1279,4 +1410,3 @@ document.addEventListener('DOMContentLoaded', () => {
   loadNewSeriesSection();
   loadGenreSection();   displayCurrentPage(new Array(itemsPerPage).fill({}));
 });
-
