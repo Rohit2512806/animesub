@@ -1,4 +1,5 @@
 require("dotenv").config();
+console.log("Loaded MONGO_URI:", process.env.MONGO_URI);
 
 const express = require("express");
 const cors = require("cors");
@@ -12,10 +13,11 @@ let animeCollection;
 
 app.use(cors({
   origin: [
-    "http://localhost:3000" ,
-   "https://animezones-64tp.onrender.com",
-    "https://animezone.sbs"
-         // Backend custom domain (Render)
+    "http://localhost:3000", 
+    "https://animezone.sbs",  
+    "https://animezones.vercel.app",
+    "https://animezones-mongouri.up.railway.app/",       // Frontend
+    "https://api.animezone.sbs"      // Backend custom domain (Render)
   ]
 }));
 
@@ -23,12 +25,9 @@ app.use(express.json());
 app.use(express.static("public"));
 
  /* Root route to confirm API is working*/
-const path = require("path");
-
 app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+  res.send("Welcome to Anime Backend API (MongoDB Version)");
 });
-
 
  /* Get all anime - sorted by latest updated episode*/
 app.get("/anime", async (req, res) => {
@@ -177,27 +176,21 @@ app.delete("/anime/:id", async (req, res) => {
   res.json({ message: `Anime with ID ${animeId} deleted successfully.` });
 });
 
- // ✅ MongoDB connect for Vercel (serverless friendly)
-async function connectDB() {
-  if (!animeCollection) {
+/**
+ * Connect to MongoDB and start the server
+ */
+async function startServer() {
+  try {
     await client.connect();
     const db = client.db("animeDB");
     animeCollection = db.collection("animes");
-    console.log("✅ MongoDB connected");
+
+    app.listen(PORT, () => {
+      console.log(`✅ Server running at http://localhost:${PORT}`);
+    });
+  } catch (err) {
+    console.error("❌ MongoDB connection failed", err);
   }
 }
 
-// ✅ middleware to ensure DB connected
-app.use(async (req, res, next) => {
-  try {
-    await connectDB();
-    next();
-  } catch (err) {
-    console.error("❌ MongoDB connection failed", err);
-    res.status(500).json({ error: "Database connection failed" });
-  }
-});
-
-// ✅ IMPORTANT for Vercel
-module.exports = app;
-
+startServer();
